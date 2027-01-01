@@ -1,0 +1,68 @@
+{
+  // Example manifest for an Oracle Ampere A1 (armflex) node — zero logic changes needed.
+  "host": {
+    "name": "armflex",
+    "public_ip": "203.0.113.10",
+    "tailscale_ip": "100.64.0.20",
+    "ssh_user": "admin",
+    "state_root": "/srv",
+    "domain": "203.0.113.10.sslip.io"
+  },
+  "paths": {
+    "quadlet_dir": "/etc/containers/systemd",
+    "caddyfile": "/etc/caddy/Caddyfile",
+    "sysctl_conf": "/etc/sysctl.d/99-boxd-hardening.conf",
+    "journald_conf": "/etc/systemd/journald.conf.d/99-boxd.conf"
+  },
+  "vars": {
+    "VM_SWAPPINESS": "60",
+    "VM_PAGE_CLUSTER": "0",
+    "VM_VFS_CACHE_PRESSURE": "100",
+    "VM_WATERMARK_SCALE_FACTOR": "20",
+    "VM_WATERMARK_BOOST_FACTOR": "0"
+  },
+  "swap": {
+    "mode": "none"
+  },
+  "firewall": {
+    "zone": "public",
+    "ports": [
+      "64738/tcp",
+      "64738/udp",
+      "41641/udp"
+    ]
+  },
+  "services": [
+    {
+      "name": "tailscaled",
+      "kind": "host",
+      "mode": "core",
+      "role": "mesh vpn"
+    },
+    {
+      "name": "mumble-server",
+      "kind": "container",
+      "mode": "core",
+      "quadlet": "mumble/mumble-server.container",
+      "image": "docker.io/mumblevoip/mumble-server:latest",
+      "secret_file": "/srv/mumble/mumble.env",
+      "role": "voice (:64738 tcp+udp)",
+      "vars": {
+        "PORT": "64738",
+        "MEM": "256m",
+        "SWAP": "256m",
+        "PIDS": "64"
+      }
+    }
+  ],
+  "disable_units": [
+    "udisks2.service",
+    "bluetooth.service",
+    "rsyslog.service",
+    "rpcbind.service"
+  ],
+  "cleanup": {
+    "paths": [],
+    "required_state": []
+  }
+}

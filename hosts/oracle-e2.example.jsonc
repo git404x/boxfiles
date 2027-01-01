@@ -1,0 +1,164 @@
+{
+  // Example manifest for a ~1 GiB RAM low-memory VPS (e.g. Oracle E2.1.Micro).
+  // Copy to hosts/<hostname>.jsonc (gitignored) and replace placeholder IPs/images.
+  "host": {
+    "name": "my-e2-box",
+    "public_ip": "198.51.100.10",
+    "tailscale_ip": "100.64.0.10",
+    "ssh_user": "admin",
+    "state_root": "/srv",
+    "domain": "198.51.100.10.sslip.io"
+  },
+
+  // Target OS configuration paths
+  "paths": {
+    "quadlet_dir": "/etc/containers/systemd",
+    "caddyfile": "/etc/caddy/Caddyfile",
+    "sysctl_conf": "/etc/sysctl.d/99-boxd-hardening.conf",
+    "journald_conf": "/etc/systemd/journald.conf.d/99-boxd.conf",
+    "supersedes": [
+      "/etc/sysctl.d/99-swappiness.conf",
+      "/etc/sysctl.d/99-zram-tuning.conf"
+    ]
+  },
+
+  // Host-tuned VM sysctls & compressed swap (zero loopback deadlock, shrinker LRU eviction)
+  "vars": {
+    "VM_SWAPPINESS": "100",
+    "VM_PAGE_CLUSTER": "0",
+    "VM_VFS_CACHE_PRESSURE": "75",
+    "VM_WATERMARK_SCALE_FACTOR": "60",
+    "VM_WATERMARK_BOOST_FACTOR": "0"
+  },
+
+  "swap": {
+    "mode": "zswap",
+    "compressor": "zstd",
+    "zpool": "zsmalloc",
+    "max_pool_percent": 30,
+    "accept_threshold_percent": 90,
+    "shrinker_enabled": "Y",
+    "disable_zram": true
+  },
+
+  // Declarative firewalld public zone (services http, https, ssh remain active)
+  "firewall": {
+    "zone": "public",
+    "ports": ["64738/tcp", "64738/udp", "41641/udp"]
+  },
+
+  // Managed services (single source of truth for ports, Quadlets, Caddy, doctor, TUI)
+  "services": [
+    {
+      "name": "tailscaled",
+      "kind": "host",
+      "mode": "core",
+      "role": "mesh vpn (100.64.0.10)"
+    },
+    {
+      "name": "caddy",
+      "kind": "host",
+      "mode": "core",
+      "config": "caddy/Caddyfile",
+      "role": "https proxy (:443,:80)"
+    },
+    {
+      "name": "headscale-pod",
+      "kind": "pod",
+      "mode": "core",
+      "quadlet": "headscale/headscale.pod",
+      "role": "pod (loopback :8090,:3000)"
+    },
+    {
+      "name": "headscale",
+      "kind": "container",
+      "mode": "core",
+      "quadlet": "headscale/headscale.container",
+      "image": "ghcr.io/juanfont/headscale:0.29.9",
+      "secret_file": "/srv/headscale/stack.env",
+      "loopback_port": 8090,
+      "role": "control plane (127.0.0.1:8090)",
+      "vars": { "MEM": "96m", "SWAP": "128m" }
+    },
+    {
+      "name": "headplane",
+      "kind": "container",
+      "mode": "ondemand",
+      "quadlet": "headscale/headplane.container",
+      "image": "ghcr.io/tale/headplane:0.7.1",
+      "secret_file": "/srv/headscale/stack.env",
+      "loopback_port": 3000,
+      "role": "web ui (on-demand :3000)",
+      "vars": { "MEM": "180m", "SWAP": "256m" }
+    },
+    {
+      "name": "mumble-server",
+      "kind": "container",
+      "mode": "core",
+      "quadlet": "mumble/mumble-server.container",
+      "image": "docker.io/mumblevoip/mumble-server:latest",
+      "secret_file": "/srv/mumble/mumble.env",
+      "role": "voice (:64738 tcp+udp)",
+      "vars": { "PORT": "64738", "MEM": "128m", "SWAP": "160m", "PIDS": "32" }
+    },
+    {
+      "name": "conduit",
+      "kind": "container",
+      "mode": "core",
+      "quadlet": "conduit/conduit.container",
+      "image": "docker.io/matrixconduit/matrix-conduit:latest",
+      "loopback_port": 6167,
+      "role": "matrix (127.0.0.1:6167)",
+      "vars": { "MEM": "96m", "SWAP": "128m", "PIDS": "64" }
+    },
+    {
+      "name": "metroserver",
+      "kind": "container",
+      "mode": "core",
+      "quadlet": "metroserver/metroserver.container",
+      "image": "ghcr.io/metrolistgroup/metroserver:latest",
+      "loopback_port": 9090,
+      "role": "jam ws (127.0.0.1:9090)",
+      "vars": { "MEM": "64m", "SWAP": "96m", "PIDS": "32" }
+    },
+    {
+      "name": "streamxbot",
+      "kind": "container",
+      "mode": "core",
+      "quadlet": "streamxbot/streamxbot.container",
+      "image": "ghcr.io/example/streamxbot:latest",
+      "secret_file": "/srv/streamxbot/streamxbot.env",
+      "loopback_port": 8000,
+      "role": "music api (127.0.0.1:8000)",
+      "vars": { "MEM": "192m", "SWAP": "256m", "PIDS": "64" }
+    }
+  ],
+
+  // Unused units kept disabled on headless servers
+  "disable_units": [
+    "udisks2.service",
+    "fwupd-refresh.timer",
+    "bluetooth.service",
+    "rsyslog.service",
+    "rpcbind.service",
+    "rpcbind.socket",
+    "multipathd.service",
+    "mdmonitor.service"
+  ],
+
+  // Optional declarative cleanup targets for `boxd clean`
+  "cleanup": {
+    "paths": [
+      "~/go/pkg",
+      "~/.cache/go-build",
+      "~/.cache/pip"
+    ],
+    "required_state": [
+      "/srv/conduit/data/CURRENT",
+      "/srv/metroserver/data/metroserver.db",
+      "/srv/mumble/data/mumble-server.sqlite",
+      "/srv/headscale/headscale/data/db.sqlite",
+      "/srv/streamxbot/stream_media"
+    ]
+  }
+}
