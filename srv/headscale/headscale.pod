@@ -1,0 +1,12 @@
+[Unit]
+Description=Headscale and Headplane Pod (Shared Loopback)
+After=network-online.target
+Wants=network-online.target
+
+[Pod]
+PodName=headscale-pod
+PublishPort=127.0.0.1:{{HEADSCALE_PORT}}:8090
+PublishPort=127.0.0.1:{{HEADPLANE_PORT}}:3000
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,24 @@
+[Unit]
+Description=Headscale Control Server
+After=headscale-pod.service
+
+[Container]
+Image={{IMAGE}}
+ContainerName=headscale
+Pod=headscale.pod
+Exec=serve
+EnvironmentFile={{SECRET_FILE}}
+
+Volume={{STATE_ROOT}}/headscale/headscale/config:/etc/headscale:ro,z
+Volume={{STATE_ROOT}}/headscale/headscale/data:/var/lib/headscale:Z
+Tmpfs=/var/run/headscale:rw,noexec,nosuid,size=4m
+Tmpfs=/tmp:rw,noexec,nosuid,size=16m
+
+ReadOnly=true
+DropCapability=ALL
+NoNewPrivileges=true
+PodmanArgs=--memory={{MEM}} --memory-swap={{SWAP}}
+
+[Service]
+Restart=on-failure
+RestartSec=5s

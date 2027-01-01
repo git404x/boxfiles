@@ -1,0 +1,27 @@
+[Unit]
+Description=Headplane Web UI (On-Demand Only)
+After=headscale.service
+Requires=headscale.service
+
+[Container]
+Image={{IMAGE}}
+ContainerName=headplane
+Pod=headscale.pod
+StartWithPod=false
+EnvironmentFile={{SECRET_FILE}}
+
+Volume={{STATE_ROOT}}/headscale/headplane/config:/etc/headplane:ro,Z
+Volume={{STATE_ROOT}}/headscale/headplane/data:/var/lib/headplane:Z
+Volume={{STATE_ROOT}}/headscale/headscale/config:/etc/headscale:ro,z
+Tmpfs=/tmp:rw,noexec,nosuid,size=16m
+
+ReadOnly=true
+DropCapability=ALL
+NoNewPrivileges=true
+PodmanArgs=--memory={{MEM}} --memory-swap={{SWAP}}
+
+[Service]
+Restart=on-failure
+RestartSec=5s
+TimeoutStopSec=5s
+SuccessExitStatus=SIGKILL 137
