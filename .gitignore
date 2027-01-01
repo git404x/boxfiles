@@ -1,0 +1,9 @@
+# Keep live host manifests private (commit only *.example.jsonc)
+hosts/*.jsonc
+!hosts/*.example.jsonc
+
+logs/
+*.env
+*.bak
+__pycache__/
+.DS_Store
