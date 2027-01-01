@@ -1,0 +1,28 @@
+[Unit]
+Description=Metrolist Metroserver (Listen Together)
+After=network-online.target
+Wants=network-online.target
+
+[Container]
+Image={{IMAGE}}
+ContainerName=metroserver
+Environment=PORT=8080
+Environment=DATABASE_FILE=/app/data/metroserver.db
+Environment=HOME=/tmp
+
+PublishPort=127.0.0.1:{{PORT}}:8080/tcp
+PublishPort={{TAILSCALE_IP}}:{{PORT}}:8080/tcp
+Volume={{STATE_ROOT}}/metroserver/data:/app/data:Z,U
+Tmpfs=/tmp:rw,noexec,nosuid,size=16m
+
+ReadOnly=true
+DropCapability=ALL
+NoNewPrivileges=true
+PodmanArgs=--memory={{MEM}} --memory-swap={{SWAP}} --pids-limit={{PIDS}}
+
+[Service]
+Restart=on-failure
+RestartSec=5s
+
+[Install]
+WantedBy=multi-user.target

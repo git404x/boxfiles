@@ -1,0 +1,27 @@
+[Unit]
+Description=Matrix Conduit Homeserver
+After=network-online.target
+Wants=network-online.target
+
+[Container]
+Image={{IMAGE}}
+ContainerName=conduit
+Environment=CONDUIT_CONFIG=/etc/conduit.toml
+Environment=HOME=/tmp
+
+PublishPort=127.0.0.1:{{PORT}}:6167/tcp
+Volume={{STATE_ROOT}}/conduit/conduit.toml:/etc/conduit.toml:ro,Z
+Volume={{STATE_ROOT}}/conduit/data:/var/lib/matrix-conduit:Z
+Tmpfs=/tmp:rw,noexec,nosuid,size=16m
+
+ReadOnly=true
+DropCapability=ALL
+NoNewPrivileges=true
+PodmanArgs=--memory={{MEM}} --memory-swap={{SWAP}} --pids-limit={{PIDS}}
+
+[Service]
+Restart=on-failure
+RestartSec=5s
+
+[Install]
+WantedBy=multi-user.target

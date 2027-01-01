@@ -1,0 +1,51 @@
+{{DOMAIN}} {
+	# Element X Matrix 2.0 Discovery with Sliding Sync
+	header /.well-known/matrix/client Content-Type application/json
+	header /.well-known/matrix/client Access-Control-Allow-Origin *
+	respond /.well-known/matrix/client "{\"m.homeserver\":{\"base_url\":\"https://{{DOMAIN}}\"},\"org.matrix.msc3575.proxy\":{\"url\":\"https://{{DOMAIN}}\"}}" 200
+
+	reverse_proxy 127.0.0.1:{{CONDUIT_PORT}}
+}
+
+# Headscale Control Plane
+hs.{{DOMAIN}} {
+	handle /generate_204 {
+		respond 204
+	}
+
+	handle {
+		reverse_proxy 127.0.0.1:{{HEADSCALE_PORT}} {
+			header_up X-Real-IP {remote_host}
+		}
+	}
+}
+
+# StreamX Music Backend
+music.{{DOMAIN}} {
+	reverse_proxy 127.0.0.1:{{STREAMXBOT_PORT}}
+}
+
+# Metroserver Jam / Party Backend
+jam.{{DOMAIN}} {
+	tls {
+		alpn http/1.1
+	}
+
+	@root_ws {
+		path /
+		header Upgrade *websocket*
+	}
+	handle @root_ws {
+		rewrite * /ws
+		reverse_proxy 127.0.0.1:{{METROSERVER_PORT}}
+	}
+
+	handle / {
+		header Content-Type application/json
+		respond "{\"status\":\"ok\",\"service\":\"metroserver\"}" 200
+	}
+
+	handle {
+		reverse_proxy 127.0.0.1:{{METROSERVER_PORT}}
+	}
+}

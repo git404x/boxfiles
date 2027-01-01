@@ -1,0 +1,27 @@
+[Unit]
+Description=StreamX Music Bot & Jam API
+After=network-online.target
+Wants=network-online.target
+
+[Container]
+Image={{IMAGE}}
+ContainerName=streamxbot
+EnvironmentFile={{SECRET_FILE}}
+
+PublishPort=127.0.0.1:{{PORT}}:8000/tcp
+PublishPort={{TAILSCALE_IP}}:{{PORT}}:8000/tcp
+Volume={{STATE_ROOT}}/streamxbot/stream_media:/app/stream_media:Z
+Volume={{STATE_ROOT}}/streamxbot/cookies:/app/cookies:Z
+Tmpfs=/tmp:rw,noexec,nosuid,size=32m
+
+ReadOnly=true
+DropCapability=ALL
+NoNewPrivileges=true
+PodmanArgs=--memory={{MEM}} --memory-swap={{SWAP}} --pids-limit={{PIDS}}
+
+[Service]
+Restart=on-failure
+RestartSec=5s
+
+[Install]
+WantedBy=multi-user.target

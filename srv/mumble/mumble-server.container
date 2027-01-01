@@ -1,0 +1,33 @@
+[Unit]
+Description=Mumble Voice Server (Murmur)
+After=network-online.target
+Wants=network-online.target
+
+[Container]
+Image={{IMAGE}}
+ContainerName=mumble-server
+Environment=HOME=/tmp
+Environment=PUID=10000
+Environment=PGID=10000
+Environment=MUMBLE_CHOWN_DATA=false
+EnvironmentFile={{SECRET_FILE}}
+
+PublishPort=0.0.0.0:{{PORT}}:64738/tcp
+PublishPort=0.0.0.0:{{PORT}}:64738/udp
+
+Volume={{STATE_ROOT}}/mumble/data:/data:Z
+Tmpfs=/tmp:rw,noexec,nosuid,size=16m
+
+User=10000
+Group=10000
+ReadOnly=true
+DropCapability=ALL
+NoNewPrivileges=true
+PodmanArgs=--memory={{MEM}} --memory-swap={{SWAP}} --pids-limit={{PIDS}}
+
+[Service]
+Restart=on-failure
+RestartSec=5s
+
+[Install]
+WantedBy=multi-user.target
