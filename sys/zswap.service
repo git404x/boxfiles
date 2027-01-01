@@ -1,0 +1,14 @@
+[Unit]
+Description=boxd zswap compressed-RAM pool configuration
+DefaultDependencies=no
+After=systemd-modules-load.service
+Before=swap.target sysinit.target shutdown.target
+Conflicts=shutdown.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/sh -ec 'modprobe -q {{ZSWAP_COMPRESSOR}} || true; cur_c=$(cat /sys/module/zswap/parameters/compressor 2>/dev/null || true); cur_p=$(cat /sys/module/zswap/parameters/zpool 2>/dev/null || true); if [ "$cur_c" != "{{ZSWAP_COMPRESSOR}}" ] || [ "$cur_p" != "{{ZSWAP_ZPOOL}}" ]; then echo N > /sys/module/zswap/parameters/enabled; echo {{ZSWAP_ZPOOL}} > /sys/module/zswap/parameters/zpool; echo {{ZSWAP_COMPRESSOR}} > /sys/module/zswap/parameters/compressor; fi; echo {{ZSWAP_MAX_POOL_PCT}} > /sys/module/zswap/parameters/max_pool_percent; echo {{ZSWAP_ACCEPT_PCT}} > /sys/module/zswap/parameters/accept_threshold_percent; echo {{ZSWAP_SHRINKER}} > /sys/module/zswap/parameters/shrinker_enabled; echo Y > /sys/module/zswap/parameters/enabled'
+
+[Install]
+WantedBy=sysinit.target

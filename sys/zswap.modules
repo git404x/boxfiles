@@ -1,0 +1,3 @@
+# Kernel modules loaded early for boxd zswap compressed-RAM pool
+{{ZSWAP_COMPRESSOR}}
+zsmalloc
