@@ -1,0 +1,157 @@
+#!/usr/bin/env bash
+# boxd — Generalized declarative host & Podman Quadlet manager (Bash + jq + awk).
+
+set -euo pipefail
+
+# Refuse blind `sudo boxd` so templates and logs remain strictly user-owned
+if ((EUID == 0)) && [[ -n "${SUDO_USER:-}" ]]; then
+  printf '[error] Do not invoke "sudo boxd". Run "boxd <cmd>" as your normal user;\n' >&2
+  printf '        boxd elevates via sudo only for validated /etc/ & systemctl steps.\n' >&2
+  exit 1
+fi
+
+SELF_PATH="$(readlink -f "${BASH_SOURCE[0]}")"
+REPO_ROOT="$(cd "$(dirname "$SELF_PATH")/.." && pwd)"
+
+# shellcheck source=../lib/log.sh
+source "${REPO_ROOT}/lib/log.sh"
+# shellcheck source=../lib/jsonc.sh
+source "${REPO_ROOT}/lib/jsonc.sh"
+# shellcheck source=../lib/cmd.sh
+source "${REPO_ROOT}/lib/cmd.sh"
+# shellcheck source=../lib/tui.sh
+source "${REPO_ROOT}/lib/tui.sh"
+
+usage() {
+  cat <<'EOF'
+Usage: boxd [--host <name>] <command> [options]
+
+Commands:
+  tui                       Flicker-free live service dashboard (default)
+  status                    Non-interactive status table
+  diff                      Diff rendered templates against live /etc files
+  apply                     Validate, sync, and reconcile declarative stack
+  doctor                    Audit security, 0600 secrets, swap, & isolation
+  clean [--dry-run] [-y] [--no-upgrade]
+                            Remove declared clutter & update OS packages
+  logs <svc> [-n N] [-f]    Syntax-highlighted journal logs for a service
+  start|stop|restart <svc>  Control a declared service
+  install                   Symlink boxd into ~/.local/bin (safe PATH setup)
+  uninstall                 Remove ~/.local/bin symlink & installer PATH hook
+
+Environment:
+  BOXD_HOST                 Default host manifest under hosts/<name>.jsonc
+  NO_COLOR                  Set non-empty to disable ANSI terminal colors
+EOF
+}
+
+main() {
+  local host_arg="${BOXD_HOST:-}"
+  while (($# > 0)); do
+    case "$1" in
+      --host)
+        (($# >= 2)) || { printf '[error] --host requires an argument\n' >&2; exit 1; }
+        host_arg="$2"
+        shift 2
+        ;;
+      -h|--help)
+        usage
+        exit 0
+        ;;
+      --)
+        shift
+        break
+        ;;
+      -*)
+        printf '[error] Unknown global option: %s\n' "$1" >&2
+        usage >&2
+        exit 1
+        ;;
+      *)
+        break
+        ;;
+    esac
+  done
+
+  local cmd="${1:-tui}"
+  (($# > 0)) && shift
+
+  log_init "${REPO_ROOT}/logs" "$cmd"
+  log_enable_trap
+
+  case "$cmd" in
+    install)
+      cmd_install "$REPO_ROOT"
+      return 0
+      ;;
+    uninstall)
+      cmd_uninstall "$REPO_ROOT"
+      return 0
+      ;;
+  esac
+
+  require_tools awk jq systemctl find diff cmp stat
+  load_manifest "$REPO_ROOT" "$host_arg"
+  log_info "Manifest: ${MANIFEST_REL} | Log: logs/${LOG_FILE##*/}"
+
+  case "$cmd" in
+    tui)
+      run_tui "$REPO_ROOT"
+      ;;
+    status)
+      cmd_status
+      ;;
+    diff)
+      cmd_diff "$REPO_ROOT"
+      ;;
+    apply)
+      cmd_apply "$REPO_ROOT"
+      ;;
+    doctor)
+      local rc=0
+      cmd_doctor "$REPO_ROOT" || rc=$?
+      trap - ERR
+      return "$rc"
+      ;;
+    clean)
+      local dry_run=0 auto_yes=0 no_upgrade=0
+      while (($# > 0)); do
+        case "$1" in
+          --dry-run) dry_run=1; shift ;;
+          -y|--yes) auto_yes=1; shift ;;
+          --no-upgrade) no_upgrade=1; shift ;;
+          *) die "Unknown option for clean: $1" ;;
+        esac
+      done
+      cmd_clean "$REPO_ROOT" "$dry_run" "$auto_yes" "$no_upgrade"
+      ;;
+    logs)
+      local svc="" lines=80 follow=0
+      while (($# > 0)); do
+        case "$1" in
+          -n|--lines)
+            (($# >= 2)) || die "-n/--lines requires a number"
+            lines="$2"; shift 2 ;;
+          -f|--follow)
+            follow=1; shift ;;
+          -*)
+            die "Unknown option for logs: $1" ;;
+          *)
+            svc="$1"; shift ;;
+        esac
+      done
+      [[ -n "$svc" ]] || die "Usage: boxd logs <service> [-n LINES] [-f]"
+      cmd_logs "$svc" "$lines" "$follow"
+      ;;
+    start|stop|restart)
+      local svc="${1:-}"
+      [[ -n "$svc" ]] || die "Usage: boxd ${cmd} <service>"
+      cmd_toggle "$svc" "$cmd"
+      ;;
+    *)
+      die "Unknown command '${cmd}'. Run 'boxd --help'."
+      ;;
+  esac
+}
+
+main "$@"
