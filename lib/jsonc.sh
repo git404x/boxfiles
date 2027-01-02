@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # String-aware POSIX awk JSONC stripper, jq manifest loader, and safe {{KEY}} renderer.
 
-MANIFEST_FILE=""
+# Read externally by bin/boxd
+# shellcheck disable=SC2034
 MANIFEST_REL=""
 MANIFEST_JSON=""
 
@@ -205,7 +206,6 @@ load_manifest() {
   fi
   _validate_manifest "$chosen" "$MANIFEST_JSON"
 
-  MANIFEST_FILE="$chosen"
   MANIFEST_REL="${chosen#"${repo_root}"/}"
 }
 
@@ -242,13 +242,6 @@ emit_template_vars() {
           + (if has("secret_file") then {SECRET_FILE: (.secret_file | tostring)} else {} end)
           + (if $sp != null then {PORT: ($sp | tostring)} else {} end)
           + ((.vars // {}) | with_entries(.value |= tostring))
-    + (if (.swap.mode // "none") == "zswap" then {
-        ZSWAP_COMPRESSOR: ((.swap.compressor // "zstd") | tostring),
-        ZSWAP_ZPOOL: ((.swap.zpool // "zsmalloc") | tostring),
-        ZSWAP_MAX_POOL_PCT: ((.swap.max_pool_percent // 30) | tostring),
-        ZSWAP_ACCEPT_PCT: ((.swap.accept_threshold_percent // 90) | tostring),
-        ZSWAP_SHRINKER: ((.swap.shrinker_enabled // "Y") | tostring)
-      } else {} end)
         )
       else {} end)
     | to_entries[]
@@ -309,7 +302,7 @@ stage_all() {
   local repo_root="$1"
   local stage_dir="$2"
 
-  local line svc_name qrel src base
+  local svc_name qrel src base
   while IFS=$'\x1f' read -r svc_name qrel; do
     [[ -n "$svc_name" ]] || continue
     src="${repo_root}/srv/${qrel}"

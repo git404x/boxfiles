@@ -81,8 +81,8 @@ run_tui() {
 
   while true; do
     local -A st_act=() st_mem=() st_tasks=()
-    local u act sub_s mem tasks
-    while IFS='|' read -r u act sub_s mem tasks; do
+    local u act mem tasks
+    while IFS='|' read -r u act _ mem tasks; do
       st_act["$u"]="$act"
       st_mem["$u"]="$(fmt_bytes "$mem")"
       st_tasks["$u"]="$tasks"

@@ -327,8 +327,8 @@ cmd_status() {
   done < <(manifest_q '.services[] | [.name, .kind, .mode, (.quadlet // ""), .role] | join("\u001f")')
 
   local -A st_act=() st_mem=() st_tasks=()
-  local u act sub_s mem tasks
-  while IFS='|' read -r u act sub_s mem tasks; do
+  local u act mem tasks
+  while IFS='|' read -r u act _ mem tasks; do
     st_act["$u"]="$act"
     st_mem["$u"]="$(fmt_bytes "$mem")"
     st_tasks["$u"]="$tasks"
@@ -701,8 +701,8 @@ ${failed}"
   done < <(manifest_q '.services[] | [.name, .kind, .mode, (.quadlet // ""), (.secret_file // ""), (.loopback_port // "" | tostring)] | join("\u001f")')
 
   local -A st_act=()
-  local u act sub_s mem tasks
-  while IFS='|' read -r u act sub_s mem tasks; do
+  local u act mem tasks
+  while IFS='|' read -r u act _ mem tasks; do
     st_act["$u"]="$act"
   done < <(query_units_batch "${units[@]}")
 
@@ -741,6 +741,8 @@ ${failed}"
       qbase="$(basename "${quads[$i]}")"
       qfile="${qdir}/${qbase}"
       if run_privileged test -f "$qfile" 2>/dev/null; then
+        # $2 is awk's field variable
+        # shellcheck disable=SC2016
         while IFS= read -r vol_path; do
           [[ -n "$vol_path" ]] || continue
           if ! run_privileged test -e "$vol_path" 2>/dev/null; then
@@ -864,7 +866,7 @@ ${leaked}"
 
 _expand_cleanup_target() {
   local raw="$1"
-  [[ "$raw" == "~/"* ]] && raw="${HOME}/${raw#"~/"}"
+  [[ "$raw" == \~/* ]] && raw="${HOME}/${raw#\~/}"
   [[ "$raw" == "~" ]] && raw="$HOME"
 
   if [[ "$raw" == *[\*\?\[]* ]]; then
@@ -1009,7 +1011,7 @@ cmd_logs() {
   IFS=$'\x1f' read -r kind quad <<<"$row"
   unit="$(unit_name_for_svc "$target" "$kind" "$quad")"
 
-  local -a cmd=(journalctl -u "$unit" -n "$lines" --no-pager)
-  ((follow == 1)) && cmd+=(-f)
-  "${cmd[@]}" 2>&1 | highlight_stream || true
+  local -a jcmd=(journalctl -u "$unit" -n "$lines" --no-pager)
+  ((follow == 1)) && jcmd+=(-f)
+  "${jcmd[@]}" 2>&1 | highlight_stream || true
 }
