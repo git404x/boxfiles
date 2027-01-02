@@ -378,12 +378,25 @@ cmd_diff() {
   _show_file_diff "$sysctl_dst" "${stage}/sys/hardening.sysctl" "hardening.sysctl"
   _show_file_diff "$journald_dst" "${stage}/sys/journald.conf" "journald.conf"
 
-  local swap_mode disable_zram
+  local swap_mode disable_zram nvim_dst editor_dst
   swap_mode="$(manifest_q '.swap.mode // "none"')"
   disable_zram="$(manifest_q '.swap.disable_zram // false')"
+  nvim_dst="$(manifest_q '.paths.nvim_dir // empty')"
+  editor_dst="$(manifest_q '.paths.editor_profile // empty')"
   if [[ "$swap_mode" == "zswap" ]]; then
     _show_file_diff "$_ZSWAP_MODLOAD" "${stage}/sys/zswap.modules" "zswap.modules"
     _show_file_diff "$_ZSWAP_UNIT" "${stage}/sys/zswap.service" "zswap.service"
+  fi
+  if [[ -n "$nvim_dst" && -d "${stage}/nvim" ]]; then
+    local nfile nrel
+    while IFS= read -r nfile; do
+      [[ -n "$nfile" ]] || continue
+      nrel="${nfile#"${stage}"/nvim/}"
+      _show_file_diff "${nvim_dst}/${nrel}" "$nfile" "nvim/${nrel}"
+    done < <(find "${stage}/nvim" -type f | sort)
+  fi
+  if [[ -n "$editor_dst" && -f "${stage}/sys/editor.profile" ]]; then
+    _show_file_diff "$editor_dst" "${stage}/sys/editor.profile" "editor.profile"
   fi
   if [[ "$disable_zram" == "true" ]] && run_privileged test -e "$_ZRAM_CONF" 2>/dev/null; then
     log_warn "Legacy zram config present (apply will remove): ${_ZRAM_CONF}"
@@ -510,9 +523,11 @@ cmd_apply() {
     journald_changed=1
   fi
 
-  local swap_mode disable_zram
+  local swap_mode disable_zram nvim_dst editor_dst
   swap_mode="$(manifest_q '.swap.mode // "none"')"
   disable_zram="$(manifest_q '.swap.disable_zram // false')"
+  nvim_dst="$(manifest_q '.paths.nvim_dir // empty')"
+  editor_dst="$(manifest_q '.paths.editor_profile // empty')"
   if [[ "$swap_mode" == "zswap" ]]; then
     run_privileged mkdir -p -- /etc/modules-load.d
     if files_differ "$_ZSWAP_MODLOAD" "${stage}/sys/zswap.modules"; then
@@ -522,6 +537,38 @@ cmd_apply() {
     if files_differ "$_ZSWAP_UNIT" "${stage}/sys/zswap.service"; then
       run_privileged install -m 0644 -o root -g root "${stage}/sys/zswap.service" "$_ZSWAP_UNIT"
       zswap_changed=1
+    fi
+  fi
+
+  if [[ -n "$nvim_dst" && -d "${stage}/nvim" ]]; then
+    [[ "$nvim_dst" != "/" ]] || die "Refusing invalid nvim_dir: ${nvim_dst}"
+    run_privileged mkdir -p -- "$nvim_dst"
+    local -A declared_nvim=()
+    local nfile nrel
+    while IFS= read -r nfile; do
+      [[ -n "$nfile" ]] || continue
+      nrel="${nfile#"${stage}"/nvim/}"
+      declared_nvim["$nrel"]=1
+      if files_differ "${nvim_dst}/${nrel}" "$nfile"; then
+        run_privileged install -D -m 0644 -o root -g root "$nfile" "${nvim_dst}/${nrel}"
+      fi
+    done < <(find "${stage}/nvim" -type f | sort)
+
+    while IFS= read -r nfile; do
+      [[ -n "$nfile" ]] || continue
+      nrel="${nfile#"${nvim_dst}"/}"
+      if [[ -z "${declared_nvim[$nrel]:-}" ]]; then
+        log_warn "Removing stale nvim file: ${nfile}"
+        run_privileged rm -f -- "$nfile"
+      fi
+    done < <(run_privileged find "$nvim_dst" -type f 2>/dev/null || true)
+    run_privileged find "$nvim_dst" -mindepth 1 -type d -empty -delete 2>/dev/null || true
+    run_privileged find "$nvim_dst" -type d -exec chmod 0755 {} +
+  fi
+
+  if [[ -n "$editor_dst" && -f "${stage}/sys/editor.profile" ]]; then
+    if files_differ "$editor_dst" "${stage}/sys/editor.profile"; then
+      run_privileged install -D -m 0644 -o root -g root "${stage}/sys/editor.profile" "$editor_dst"
     fi
   fi
 
@@ -847,6 +894,31 @@ ${leaked}"
       issues=$((issues + 1))
     else
       log_ok "zram disabled cleanly (no dual-pool contention)"
+    fi
+  fi
+
+  local nvim_dst editor_dst
+  nvim_dst="$(manifest_q '.paths.nvim_dir // empty')"
+  editor_dst="$(manifest_q '.paths.editor_profile // empty')"
+  if [[ -n "$nvim_dst" ]]; then
+    if run_privileged test -r "${nvim_dst}/sysinit.vim" && command -v nvim >/dev/null 2>&1; then
+      if (cd / && timeout 5 nvim --headless -c 'lua assert(vim.g.loaded_box_nvim == 1)' -c 'qa!' >/dev/null 2>&1); then
+        log_ok "Neovim config healthy (${nvim_dst}, headless OK)"
+      else
+        log_error "Neovim startup failed under ${nvim_dst}"
+        issues=$((issues + 1))
+      fi
+    else
+      log_error "Missing Neovim sysinit.vim or nvim binary (${nvim_dst})"
+      issues=$((issues + 1))
+    fi
+  fi
+  if [[ -n "$editor_dst" ]]; then
+    if run_privileged test -r "$editor_dst"; then
+      log_ok "Editor profile active -> ${editor_dst}"
+    else
+      log_error "Missing editor profile: ${editor_dst}"
+      issues=$((issues + 1))
     fi
   fi
 

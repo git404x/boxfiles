@@ -16,6 +16,8 @@
     "caddyfile": "/etc/caddy/Caddyfile",
     "sysctl_conf": "/etc/sysctl.d/99-boxd-hardening.conf",
     "journald_conf": "/etc/systemd/journald.conf.d/99-boxd.conf",
+    "nvim_dir": "/etc/xdg/nvim",
+    "editor_profile": "/etc/profile.d/99-boxd-editor.sh",
     "supersedes": [
       "/etc/sysctl.d/99-swappiness.conf",
       "/etc/sysctl.d/99-zram-tuning.conf"

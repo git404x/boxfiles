@@ -331,4 +331,16 @@ stage_all() {
     render_template "${repo_root}/sys/zswap.modules" "${stage_dir}/sys/zswap.modules"
     render_template "${repo_root}/sys/zswap.service" "${stage_dir}/sys/zswap.service"
   fi
+
+  local nvim_dst editor_dst
+  nvim_dst="$(manifest_q '.paths.nvim_dir // empty')"
+  editor_dst="$(manifest_q '.paths.editor_profile // empty')"
+  if [[ -n "$nvim_dst" && -d "${repo_root}/sys/nvim" ]]; then
+    mkdir -p -- "${stage_dir}/nvim"
+    cp -R "${repo_root}/sys/nvim/." "${stage_dir}/nvim/"
+  fi
+  if [[ -n "$editor_dst" && -f "${repo_root}/sys/editor.profile" ]]; then
+    mkdir -p -- "${stage_dir}/sys"
+    cp -- "${repo_root}/sys/editor.profile" "${stage_dir}/sys/editor.profile"
+  fi
 }

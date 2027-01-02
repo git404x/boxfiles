@@ -10,7 +10,7 @@ boxfiles/
 ├── hosts/             # JSONC host manifests (*.example.jsonc tracked; *.jsonc gitignored)
 ├── lib/               # Core modules (cmd, jsonc, log, tui)
 ├── srv/<service>/     # Parameterized Quadlets & Caddyfile templates
-├── sys/               # Kernel hardening sysctls, zswap units, & journald caps
+├── sys/               # Kernel hardening sysctls, zswap units, journald caps, & nvim config
 └── logs/              # Auto-pruned plain-text execution logs (<=15)
 ```
 
