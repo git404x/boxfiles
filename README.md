@@ -9,8 +9,9 @@ boxfiles/
 ├── bin/boxd           # CLI entrypoint & safe ~/.local/bin installer
 ├── hosts/             # JSONC host manifests (*.example.jsonc tracked; *.jsonc gitignored)
 ├── lib/               # Core modules (cmd, jsonc, log, tui)
+├── nvim/              # Lightweight zero-NodeJS modular Neovim config (synced to /etc/xdg/nvim)
 ├── srv/<service>/     # Parameterized Quadlets & Caddyfile templates
-├── sys/               # Kernel hardening sysctls, zswap units, journald caps, & nvim config
+├── sys/               # Kernel hardening sysctls, zswap units, journald caps, & editor profile
 └── logs/              # Auto-pruned plain-text execution logs (<=15)
 ```
 

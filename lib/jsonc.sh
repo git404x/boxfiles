@@ -335,9 +335,9 @@ stage_all() {
   local nvim_dst editor_dst
   nvim_dst="$(manifest_q '.paths.nvim_dir // empty')"
   editor_dst="$(manifest_q '.paths.editor_profile // empty')"
-  if [[ -n "$nvim_dst" && -d "${repo_root}/sys/nvim" ]]; then
+  if [[ -n "$nvim_dst" && -d "${repo_root}/nvim" ]]; then
     mkdir -p -- "${stage_dir}/nvim"
-    cp -R "${repo_root}/sys/nvim/." "${stage_dir}/nvim/"
+    cp -R "${repo_root}/nvim/." "${stage_dir}/nvim/"
   fi
   if [[ -n "$editor_dst" && -f "${repo_root}/sys/editor.profile" ]]; then
     mkdir -p -- "${stage_dir}/sys"
